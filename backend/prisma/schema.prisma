@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  Admin
+  Sales
+  Sanction
+  Disbursement
+  Collection
+  Borrower
+}
+
+enum EmploymentMode {
+  Salaried
+  SelfEmployed
+  Unemployed
+}
+
+enum LoanStatus {
+  APPLIED
+  SANCTIONED
+  REJECTED
+  DISBURSED
+  CLOSED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(Borrower)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  borrowerProfile  BorrowerProfile?
+  loans            LoanApplication[] @relation("BorrowerLoans")
+  sanctionedLoans  LoanApplication[] @relation("SanctionedBy")
+  disbursedLoans   LoanApplication[] @relation("DisbursedBy")
+  payments         Payment[]
+
+  @@map("users")
+}
+
+model BorrowerProfile {
+  id                   String         @id @default(uuid())
+  userId               String         @unique
+  fullName             String
+  pan                  String
+  dob                  DateTime
+  monthlySalary        Float
+  employmentMode       EmploymentMode
+  breApproved          Boolean        @default(false)
+  breRejectionReasons  String[]
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("borrower_profiles")
+}
+
+model LoanApplication {
+  id              String     @id @default(uuid())
+  borrowerId      String
+  amount          Float
+  tenure          Int
+  interestRate    Float      @default(12)
+  simpleInterest  Float
+  totalRepayment  Float
+  totalPaid       Float      @default(0)
+  status          LoanStatus @default(APPLIED)
+  rejectionReason String?
+  salarySlipUrl   String?
+  sanctionedById  String?
+  disbursedById   String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  borrower    User      @relation("BorrowerLoans", fields: [borrowerId], references: [id])
+  sanctionedBy User?    @relation("SanctionedBy", fields: [sanctionedById], references: [id])
+  disbursedBy  User?    @relation("DisbursedBy", fields: [disbursedById], references: [id])
+  payments     Payment[]
+
+  @@map("loan_applications")
+}
+
+model Payment {
+  id           String   @id @default(uuid())
+  loanId       String
+  utrNumber    String   @unique
+  amount       Float
+  paymentDate  DateTime
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  loan       LoanApplication @relation(fields: [loanId], references: [id])
+  recordedBy User            @relation(fields: [recordedById], references: [id])
+
+  @@map("payments")
+}
