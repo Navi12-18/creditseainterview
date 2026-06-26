@@ -15,7 +15,8 @@ export async function POST(req: NextRequest) {
 
     const token = signToken(user.id, user.role);
     return NextResponse.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
-  } catch {
+  } catch (e) {
+    console.error('[login]', e);
     return NextResponse.json({ message: 'Server error' }, { status: 500 });
   }
 }
